@@ -22,7 +22,9 @@
     storageKey,
     align = 'right',
     valign = 'bottom',
+    dock,
     top: offsetTop = 0,
+    bottom: offsetBottom = 0,
     width = 560,
     height = 400,
     minWidth = 320,
@@ -43,8 +45,15 @@
     align?: 'left' | 'right';
     /** Which edge it first appears at. */
     valign?: 'top' | 'bottom';
-    /** Extra space to keep free at the top when `valign` is 'top', e.g. the height of a header. */
+    /**
+     * First appears as a footer: the full width of the viewport, flush with its bottom edge, `height` tall
+     * (at most 40% of the viewport). It is still an ordinary window, so it can be moved, resized or maximized.
+     */
+    dock?: 'bottom';
+    /** Space to keep free above its first position (e.g. a header), so it does not start under it. */
     top?: number;
+    /** Space to keep free at the bottom when it first appears (e.g. a docked footer window), so it does not start on top of it. */
+    bottom?: number;
     /** Size it first appears with (smaller if the viewport is). Once moved or resized, the remembered size wins. */
     width?: number;
     height?: number;
@@ -82,21 +91,28 @@
   };
 
   const initial = (): Rect => {
+    if (dock === 'bottom') {
+      const h = Math.min(height, Math.round(innerHeight * 0.4));
+      return fit({ x: 0, y: innerHeight - h, w: innerWidth, h });
+    }
     const w = Math.min(width, innerWidth - 2 * MARGIN);
     const h = Math.min(height, Math.round(innerHeight * 0.6));
     return fit({
       w,
       h,
       x: align === 'left' ? MARGIN : innerWidth - w - MARGIN,
-      y: valign === 'top' ? offsetTop + MARGIN : innerHeight - h - MARGIN,
+      y: valign === 'top' ? offsetTop + MARGIN : Math.max(offsetTop + MARGIN, innerHeight - h - MARGIN - offsetBottom),
     });
   };
 
+  // Only a position the person chose is remembered (`user: true`). A default is not saved, so changing a default in the
+  // code takes effect for everyone who never moved the window, and records from before this rule (which stored the
+  // default too) are ignored for the same reason.
   const load = (): { rect: Rect; max: boolean } | undefined => {
     if (!storageKey) return;
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
-      if (saved && ['x', 'y', 'w', 'h'].every((k) => Number.isFinite(saved[k]))) return { rect: fit(saved), max: saved.max === true };
+      if (saved?.user === true && ['x', 'y', 'w', 'h'].every((k) => Number.isFinite(saved[k]))) return { rect: fit(saved), max: saved.max === true };
     } catch {
       // storage blocked or garbage in it: use the default
     }
@@ -113,6 +129,7 @@
   onMount(() => {
     const saved = load();
     rect = saved?.rect ?? initial();
+    if (saved) chosen = true;
     if (saved?.max) maximized = true;
     bounds = measure();
     placed = true;
@@ -128,12 +145,17 @@
     return () => watch.disconnect();
   });
 
-  const toggleMaximized = () => (maximized = !maximized);
+  let chosen = $state(false); // the person moved, resized or maximized it (a loaded record counts: it is theirs)
+
+  const toggleMaximized = () => {
+    maximized = !maximized;
+    chosen = true;
+  };
 
   // Remember the geometry, but not on every pointer move of a drag.
   $effect(() => {
-    if (!placed || !storageKey) return;
-    const snapshot = JSON.stringify({ ...$state.snapshot(rect), max: maximized });
+    if (!placed || !storageKey || !chosen) return;
+    const snapshot = JSON.stringify({ ...$state.snapshot(rect), max: maximized, user: true });
     const timer = setTimeout(() => {
       try {
         localStorage.setItem(storageKey, snapshot);
@@ -158,7 +180,9 @@
     const dy = e.clientY - py;
 
     if (mode === 'move') {
-      rect = fit({ ...start, x: start.x + dx, y: start.y + dy });
+      const moved = fit({ ...start, x: start.x + dx, y: start.y + dy });
+      if (moved.x !== rect.x || moved.y !== rect.y) chosen = true;
+      rect = moved;
       return;
     }
 
@@ -176,6 +200,7 @@
       next.h = clamp(start.h - dy, minH, start.y + start.h);
       next.y = start.y + start.h - next.h;
     }
+    if (next.w !== rect.w || next.h !== rect.h || next.x !== rect.x || next.y !== rect.y) chosen = true;
     rect = next;
   };
 

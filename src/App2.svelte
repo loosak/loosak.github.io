@@ -30,6 +30,10 @@ print('drew', N, 'squares')
   let log = $state<HTMLPreElement>();
   let stage = $state<HTMLElement>(); // what a maximized window fills: everything under the header, so the header toggles stay usable
 
+  // First placements of the windows (px): the console is a footer along the bottom edge, the others start clear of it and of the header.
+  const HEADER = 44;
+  const FOOTER = 220;
+
   // Two toggles in the header, both remembered across reloads.
   const remembered = (key: string, fallback = true) => {
     try {
@@ -172,7 +176,18 @@ print('drew', N, 'squares')
   </main>
 
   <!-- inside .app so it gets the page's CSS variables; it is position: fixed, so it takes no space in the grid -->
-  <FloatingWindow id="editor-window" title="editor.py" area={stage} bind:open storageKey="pyterminal.editor.window" minWidth={300} minHeight={180}>
+  <FloatingWindow
+    id="editor-window"
+    title="editor.py"
+    area={stage}
+    top={HEADER}
+    bottom={FOOTER}
+    width={520}
+    bind:open
+    storageKey="pyterminal.editor.window"
+    minWidth={300}
+    minHeight={180}
+  >
     {#if opened}<CodeEditor bind:this={editor} bind:value={code} onrun={run} />{/if}
     {#snippet footer()}
       <button type="button" class="run" disabled={!ready} onclick={run}>run</button>
@@ -180,14 +195,13 @@ print('drew', N, 'squares')
     {/snippet}
   </FloatingWindow>
 
-  <!-- first placements: editor bottom right, console bottom left, terminal top left (below the header) -->
+  <!-- first placements: console is the footer, editor bottom right above it, terminal top left under the header -->
   <FloatingWindow
     id="console-window"
     title="console"
     area={stage}
-    align="left"
-    width={480}
-    height={220}
+    dock="bottom"
+    height={FOOTER}
     bind:open={consoleOpen}
     storageKey="pyterminal.console.window"
     minWidth={260}
@@ -202,7 +216,8 @@ print('drew', N, 'squares')
     area={stage}
     align="left"
     valign="top"
-    top={44}
+    top={HEADER}
+    width={520}
     bind:open={termOpen}
     storageKey="pyterminal.terminal.window"
     minWidth={320}
