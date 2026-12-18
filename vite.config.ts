@@ -8,4 +8,6 @@ export default defineConfig({
   optimizeDeps: { exclude: ['pyodide'] },
   // The REPL worker is a module worker (Pyodide falls back to import() there).
   worker: { format: 'es' },
+  // GitHub Pages serves the contents of the deployed dist/ directory.
+  base: '/',
 })
