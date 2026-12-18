@@ -33,12 +33,20 @@ jobs:
       - name: Build
         run: bun --bun run build
 
+      - name: Inspect build output
+        run: |
+          echo "Build directory:"
+          find dist -type f | sort
+          echo "Production HTML:"
+          cat dist/index.html
+
       - uses: actions/configure-pages@v5
 
-      - uses: actions/upload-pages-artifact@v3
+      - name: Upload build artifact
+        uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
 
       - name: Deploy
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
