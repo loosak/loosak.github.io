@@ -210,7 +210,8 @@
 <svelte:window
   onresize={() => {
     if (!placed) return;
-    rect = fit(rect);
+    // A docked footer that nobody has moved or resized stays a footer: it follows the window size.
+    rect = dock && !chosen ? initial() : fit(rect);
     if (maximized) bounds = measure();
   }}
 />
