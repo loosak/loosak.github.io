@@ -145,6 +145,8 @@
     return () => watch.disconnect();
   });
 
+  let seenW = innerWidth; // viewport size at the last layout, to tell which edges the window was touching
+  let seenH = innerHeight;
   let chosen = $state(false); // the person moved, resized or maximized it (a loaded record counts: it is theirs)
 
   const toggleMaximized = () => {
@@ -210,8 +212,19 @@
 <svelte:window
   onresize={() => {
     if (!placed) return;
-    // A docked footer that nobody has moved or resized stays a footer: it follows the window size.
-    rect = dock && !chosen ? initial() : fit(rect);
+    // A window that touches a viewport edge keeps touching it when the browser window changes size, so a footer that
+    // spans the width keeps spanning it, even after it was moved or resized (as long as it still touches the edges).
+    const flushL = rect.x <= 0, flushR = rect.x + rect.w >= seenW - 1, flushB = rect.y + rect.h >= seenH - 1;
+    let next = { ...rect };
+    if (dock && !chosen) next = initial();
+    else {
+      if (flushL && flushR) next = { ...next, x: 0, w: innerWidth };
+      else if (flushR) next.x = innerWidth - next.w;
+      if (flushB) next.y = innerHeight - next.h;
+    }
+    seenW = innerWidth;
+    seenH = innerHeight;
+    rect = fit(next);
     if (maximized) bounds = measure();
   }}
 />
