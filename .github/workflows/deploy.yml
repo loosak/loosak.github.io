@@ -1,52 +1,68 @@
-name: Deploy Vite to GitHub Pages
+name: Deploy pyterminal to GitHub Pages
 
 on:
-  push:
-    branches: [master]
   workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Commit SHA from loosak/pyterminal
+        required: true
+        type: string
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout pyterminal
+        uses: actions/checkout@v4
+        with:
+          repository: loosak/pyterminal
+          ref: ${{ inputs.source_sha }}
+          path: source
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        working-directory: source
+        run: bun install --frozen-lockfile
+
+      - name: Check
+        working-directory: source
+        run: bun run check
+
+      - name: Build
+        working-directory: source
+        run: bun run build
+
+      - name: Add .nojekyll
+        run: touch source/dist/.nojekyll
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: source/dist
+
   deploy:
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      pages: write
+      id-token: write
+
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
 
-    runs-on: ubuntu-latest
-
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: oven-sh/setup-bun@v2
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Build
-        run: bun --bun run build
-
-      - name: Inspect build output
-        run: |
-          echo "Build directory:"
-          find dist -type f | sort
-          echo "Production HTML:"
-          cat dist/index.html
-
-      - uses: actions/configure-pages@v5
-
-      - name: Upload build artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: ./dist
-
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
