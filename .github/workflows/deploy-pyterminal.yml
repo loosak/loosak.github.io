@@ -1,4 +1,3 @@
-```yaml
 name: Deploy pyterminal to GitHub Pages
 
 on:
@@ -90,4 +89,4 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
-```
+
