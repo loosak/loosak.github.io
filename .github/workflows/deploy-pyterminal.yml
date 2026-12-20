@@ -40,8 +40,18 @@ jobs:
           ls -la
 
           echo "Application files:"
-          find src -maxdepth 3 -type f | sort
-
+          find src -maxdepth 3 -type f | sor
+          
+      - name: Verify source commit
+        working-directory: source
+        run: |
+          echo "Requested SHA: ${{ inputs.source_sha }}"
+          echo "Checked out SHA: $(git rev-parse HEAD)"
+          echo "APP_VERSION declaration:"
+          grep -R "__APP_VERSION__" src vite-env.d.ts 2>/dev/null || true
+          echo "TypeScript configuration:"
+          cat tsconfig.app.json
+            
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
 
